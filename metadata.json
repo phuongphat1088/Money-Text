@@ -1,0 +1,6 @@
+{
+  "name": "Chữ Tiền VNĐ — Đọc Số Thành Chữ Hóa Đơn",
+  "description": "Phần mềm chuyển đổi số thành số tiền VNĐ và ngoại tệ bằng chữ chuẩn hóa đơn, hợp đồng, chứng từ ngân hàng với đầy đủ tùy chỉnh vùng miền, bảo mật và đọc thành tiếng.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
