@@ -179,6 +179,102 @@ const DIGITS = [
   'chín',
 ] as const;
 
+export function formatGroupedInteger(digits: string): string {
+  const clean = digits.replace(/\D/g, '');
+  if (!clean) return '';
+  const stripped = clean.replace(/^0+(?=\d)/, '');
+  return stripped.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+/**
+ * Smart regex sanitizer & formatter for numeric money input.
+ * Normalizes messy pasted strings (e.g. "1,000,000", "113.33.123.4.4.", "lạ 121231212321 đ")
+ * into standard Vietnamese dot-grouped format ("1.000.000"), while preserving valid decimals (",50").
+ */
+export function normalizeAmountInput(rawInput: string): string {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return '';
+
+  const isNegative =
+    /^\(.*\)$/.test(trimmed) ||
+    /^(âm|trừ)\s+/i.test(trimmed) ||
+    /^[-−]/.test(trimmed);
+
+  // Keep only digits and potential decimal/group separators
+  const filtered = trimmed.replace(/[^0-9.,]/g, '');
+  if (!filtered) {
+    return isNegative ? '-' : '';
+  }
+
+  const sign = isNegative ? '-' : '';
+  const dotCount = (filtered.match(/\./g) || []).length;
+  const commaCount = (filtered.match(/,/g) || []).length;
+
+  let intDigits = '';
+  let decDigits: string | null = null;
+  let keepTrailingComma = false;
+
+  if (dotCount > 0 && commaCount > 0) {
+    const lastDot = filtered.lastIndexOf('.');
+    const lastComma = filtered.lastIndexOf(',');
+    if (lastComma > lastDot && commaCount === 1) {
+      // Vietnamese format with decimal: e.g. "24.104,50" or "24.104,"
+      const after = filtered.slice(lastComma + 1).replace(/\D/g, '');
+      if (after.length === 0) {
+        intDigits = filtered.slice(0, lastComma).replace(/\D/g, '');
+        keepTrailingComma = true;
+      } else if (after.length <= 2) {
+        intDigits = filtered.slice(0, lastComma).replace(/\D/g, '');
+        decDigits = after;
+      } else {
+        intDigits = filtered.replace(/\D/g, '');
+      }
+    } else if (lastDot > lastComma && dotCount === 1) {
+      // International format with decimal: e.g. "1,250,000.50"
+      const after = filtered.slice(lastDot + 1).replace(/\D/g, '');
+      if (after.length >= 1 && after.length <= 2) {
+        intDigits = filtered.slice(0, lastDot).replace(/\D/g, '');
+        decDigits = after;
+      } else {
+        intDigits = filtered.replace(/\D/g, '');
+      }
+    } else {
+      // Ambiguous/malformed mix: strip all separators and group as integer
+      intDigits = filtered.replace(/\D/g, '');
+    }
+  } else if (commaCount === 1 && dotCount === 0) {
+    const idx = filtered.indexOf(',');
+    const after = filtered.slice(idx + 1).replace(/\D/g, '');
+    if (after.length === 0) {
+      intDigits = filtered.slice(0, idx).replace(/\D/g, '');
+      keepTrailingComma = true;
+    } else if (after.length <= 2) {
+      // e.g. "1000,50" -> "1.000,50"
+      intDigits = filtered.slice(0, idx).replace(/\D/g, '');
+      decDigits = after;
+    } else {
+      // e.g. "1,000" -> thousands separator -> "1.000"
+      intDigits = filtered.replace(/\D/g, '');
+    }
+  } else {
+    // Multiple commas ("1,000,000"), dots ("1.000.000", "113.33.123.4.4."), or plain digits
+    intDigits = filtered.replace(/\D/g, '');
+  }
+
+  if (!intDigits && !decDigits) {
+    return isNegative ? '-' : '';
+  }
+
+  const groupedInt = formatGroupedInteger(intDigits || '0');
+  if (decDigits !== null) {
+    return `${sign}${groupedInt},${decDigits}`;
+  }
+  if (keepTrailingComma) {
+    return `${sign}${groupedInt},`;
+  }
+  return `${sign}${groupedInt}`;
+}
+
 export function parseAmountInput(rawInput: string): ParsedAmount {
   const trimmed = rawInput.trim();
   if (!trimmed) {

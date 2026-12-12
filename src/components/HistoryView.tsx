@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpRight, Check, Clock, Copy, Trash2 } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Check,
+  ClockCounterClockwise,
+  Copy,
+  MagnifyingGlass,
+  Trash,
+} from '@phosphor-icons/react';
 import type { HistoryEntry } from '../utils/history';
+import { playClearPop, playCopySuccess, playOptionClick } from '../utils/sfx';
 
 interface HistoryViewProps {
   entries: HistoryEntry[];
@@ -47,6 +55,7 @@ export function HistoryView({
   const handleCopy = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      playCopySuccess();
       setCopiedId(id);
       window.setTimeout(() => setCopiedId(null), 1500);
     } catch {
@@ -55,33 +64,43 @@ export function HistoryView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate">
             Lịch sử chuyển đổi
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Tự động lưu cục bộ mỗi khi bạn sao chép hoặc nhấn lưu kết quả để tra cứu nhanh khi lập chứng từ.
+          <p className="text-xs text-zinc-400 truncate">
+            Tự động lưu cục bộ mỗi khi bạn sao chép hoặc nhấn lưu kết quả.
           </p>
         </div>
 
         {entries.length > 0 && (
-          <div className="flex items-center gap-3">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="Tìm trong lịch sử"
-              placeholder="Tìm số tiền hoặc chữ..."
-              className="h-9 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
-            />
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <MagnifyingGlass
+                className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                weight="bold"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Tìm trong lịch sử"
+                placeholder="Tìm số tiền hoặc chữ..."
+                className="h-8 w-44 sm:w-56 pl-8 pr-2.5 text-xs text-white glass-well rounded-lg focus:outline-none focus:border-white/35 placeholder:text-zinc-500"
+              />
+            </div>
             <button
               type="button"
-              onClick={onClearAll}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-red-700 bg-white border border-slate-300 hover:bg-red-50 hover:border-red-200 rounded-lg transition-colors whitespace-nowrap"
+              onClick={() => {
+                playClearPop();
+                onClearAll();
+              }}
+              className="inline-flex items-center gap-1.5 px-3 h-8 text-xs font-medium text-red-300 glass-key hover:bg-red-950/40 hover:border-red-400/40 rounded-lg transition-colors whitespace-nowrap"
             >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <Trash className="w-3.5 h-3.5" weight="regular" aria-hidden="true" />
               <span>Xóa tất cả</span>
             </button>
           </div>
@@ -89,42 +108,47 @@ export function HistoryView({
       </div>
 
       {entries.length === 0 ? (
-        <section className="bg-white border border-slate-200 rounded-xl p-12 text-center space-y-3">
-          <Clock className="w-8 h-8 text-slate-300 mx-auto" aria-hidden="true" />
-          <h2 className="text-base font-semibold text-slate-900">
+        <section className="flex-1 min-h-0 flex flex-col items-center justify-center glass-panel rounded-2xl p-8 text-center space-y-3">
+          <ClockCounterClockwise
+            className="w-9 h-9 text-zinc-500"
+            weight="regular"
+            aria-hidden="true"
+          />
+          <h2 className="text-base font-semibold text-white">
             Chưa có bản ghi nào được lưu
           </h2>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
+          <p className="text-xs sm:text-sm text-zinc-400 max-w-md">
             Khi bạn sao chép kết quả hoặc nhấn lưu từ màn hình Chuyển đổi, số tiền cùng toàn bộ cấu hình đọc sẽ được lưu tại đây.
           </p>
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={onGoConverter}
-              className="px-4 py-2 text-sm font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors"
-            >
-              Mở bộ chuyển đổi
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              playOptionClick();
+              onGoConverter();
+            }}
+            className="px-4 py-2 text-xs sm:text-sm font-semibold glass-cta rounded-lg transition-all active:scale-[0.98]"
+          >
+            Mở bộ chuyển đổi
+          </button>
         </section>
       ) : (
-        <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="divide-y divide-slate-200">
+        <section className="flex-1 min-h-0 flex flex-col glass-panel rounded-2xl overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.07]">
             {filtered.map((entry) => (
               <div
                 key={entry.id}
-                className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4 hover:bg-slate-50/70 transition-colors"
+                className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.04] transition-colors"
               >
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                    <span className="font-mono text-base font-semibold tabular-nums text-slate-900">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <span className="font-mono text-sm sm:text-base font-semibold tabular-nums text-white">
                       {entry.formattedNumber} {entry.displayUnit}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-[11px] text-zinc-400">
                       {entry.presetLabel} · {formatTime(entry.createdAt)}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-800 whitespace-pre-line leading-relaxed break-words">
+                  <p className="text-xs sm:text-sm text-zinc-200 whitespace-pre-line leading-snug break-words">
                     {entry.outputText}
                   </p>
                 </div>
@@ -133,42 +157,48 @@ export function HistoryView({
                   <button
                     type="button"
                     onClick={() => handleCopy(entry.id, entry.outputText)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-2.5 h-8 text-xs font-medium text-zinc-100 glass-key rounded-lg transition-all whitespace-nowrap"
                   >
                     {copiedId === entry.id ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                        <span>Đã chép</span>
+                        <Check className="w-3.5 h-3.5 text-white" weight="bold" aria-hidden="true" />
+                        <span className="text-white">Đã chép</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <Copy className="w-3.5 h-3.5 text-zinc-400" weight="regular" aria-hidden="true" />
                         <span>Chép</span>
                       </>
                     )}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onRestore(entry)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-teal-800 bg-teal-50 hover:bg-teal-100 rounded-lg transition-colors whitespace-nowrap"
+                    onClick={() => {
+                      playOptionClick();
+                      onRestore(entry);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 h-8 text-xs font-semibold text-white bg-white/15 border border-white/25 hover:bg-white/22 rounded-lg transition-colors whitespace-nowrap"
                   >
                     <span>Mở lại</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    <ArrowUpRight className="w-3.5 h-3.5" weight="bold" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDelete(entry.id)}
+                    onClick={() => {
+                      playClearPop();
+                      onDelete(entry.id);
+                    }}
                     aria-label={`Xóa bản ghi ${entry.formattedNumber}`}
-                    className="inline-flex items-center justify-center w-8 h-8 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
+                    className="inline-flex items-center justify-center w-8 h-8 text-zinc-400 hover:text-red-300 hover:bg-red-950/40 rounded-lg transition-colors"
                   >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    <Trash className="w-4 h-4" weight="regular" aria-hidden="true" />
                   </button>
                 </div>
               </div>
             ))}
             {filtered.length === 0 && (
-              <div className="p-8 text-center text-sm text-slate-500">
-                Không có bản ghi nào phù hợp với từ khóa "{query}".
+              <div className="p-8 text-center text-xs sm:text-sm text-zinc-400">
+                Không có bản ghi nào phù hợp với từ khóa &ldquo;{query}&rdquo;.
               </div>
             )}
           </div>

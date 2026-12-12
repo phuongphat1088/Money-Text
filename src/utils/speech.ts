@@ -1,36 +1,11 @@
-export type SpeechVoiceId = 'Kore' | 'Puck';
+export type SpeechVoiceGender = 'female' | 'male';
 
+let activeSessionId = 0;
 let activeAudio: HTMLAudioElement | null = null;
 let activeAbortController: AbortController | null = null;
+
 const audioUrlCache = new Map<string, string>();
-const MAX_CACHE_ENTRIES = 24;
-
-function base64ToBlobUrl(base64: string, mimeType: string): string {
-  const binary = window.atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  const blob = new Blob([bytes], { type: mimeType || 'audio/wav' });
-  return URL.createObjectURL(blob);
-}
-
-export function stopSpeaking(): void {
-  if (activeAbortController) {
-    activeAbortController.abort();
-    activeAbortController = null;
-  }
-  if (activeAudio) {
-    activeAudio.pause();
-    activeAudio.currentTime = 0;
-    activeAudio.onended = null;
-    activeAudio.onerror = null;
-    activeAudio = null;
-  }
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-  }
-}
+const MAX_CACHE_ENTRIES = 40;
 
 function setCachedUrl(key: string, url: string): void {
   if (audioUrlCache.size >= MAX_CACHE_ENTRIES) {
@@ -47,99 +22,74 @@ function setCachedUrl(key: string, url: string): void {
 function playBlobUrl(
   url: string,
   rate: number,
+  sessionId: number,
   callbacks: {
     onPlaying?: () => void;
     onEnd?: () => void;
     onError?: (message: string) => void;
   }
 ): void {
+  if (sessionId !== activeSessionId) return;
+
   const audio = new Audio(url);
-  audio.playbackRate = rate;
+  audio.playbackRate = Math.min(2, Math.max(0.5, rate || 1));
   activeAudio = audio;
 
   audio.onended = () => {
-    if (activeAudio === audio) {
-      activeAudio = null;
+    if (activeAudio === audio) activeAudio = null;
+    if (sessionId === activeSessionId) {
+      callbacks.onEnd?.();
     }
-    callbacks.onEnd?.();
   };
 
   audio.onerror = () => {
-    if (activeAudio === audio) {
-      activeAudio = null;
+    if (activeAudio === audio) activeAudio = null;
+    if (sessionId === activeSessionId) {
+      callbacks.onEnd?.();
+      callbacks.onError?.('Không thể phát tệp âm thanh trên trình duyệt này.');
     }
-    callbacks.onEnd?.();
-    callbacks.onError?.('Không thể phát tệp âm thanh trên trình duyệt này.');
   };
 
   audio
     .play()
     .then(() => {
-      callbacks.onPlaying?.();
+      if (sessionId === activeSessionId) {
+        callbacks.onPlaying?.();
+      }
     })
     .catch(() => {
-      if (activeAudio === audio) {
-        activeAudio = null;
+      if (activeAudio === audio) activeAudio = null;
+      if (sessionId === activeSessionId) {
+        callbacks.onEnd?.();
+        callbacks.onError?.(
+          'Trình duyệt chặn phát âm thanh tự động. Hãy nhấn lại nút Đọc.'
+        );
       }
-      callbacks.onEnd?.();
-      callbacks.onError?.('Trình duyệt chặn phát âm thanh tự động. Hãy nhấn lại nút Đọc tiếng Việt.');
     });
 }
 
-async function tryBrowserVietnameseVoice(
-  text: string,
-  rate: number,
-  callbacks: {
-    onPlaying?: () => void;
-    onEnd?: () => void;
-    onError?: (message: string) => void;
-  }
-): Promise<boolean> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-    return false;
+export function stopSpeaking(): void {
+  activeSessionId += 1;
+
+  if (activeAbortController) {
+    activeAbortController.abort();
+    activeAbortController = null;
   }
 
-  let voices = window.speechSynthesis.getVoices();
-  if (voices.length === 0) {
-    voices = await new Promise<SpeechSynthesisVoice[]>((resolve) => {
-      const timeout = window.setTimeout(() => resolve(window.speechSynthesis.getVoices()), 400);
-      const handler = () => {
-        window.clearTimeout(timeout);
-        window.speechSynthesis.removeEventListener('voiceschanged', handler);
-        resolve(window.speechSynthesis.getVoices());
-      };
-      window.speechSynthesis.addEventListener('voiceschanged', handler);
-    });
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.currentTime = 0;
+    activeAudio.onended = null;
+    activeAudio.onerror = null;
+    activeAudio = null;
   }
-
-  const viVoice =
-    voices.find((v) => v.lang.toLowerCase() === 'vi-vn') ||
-    voices.find((v) => v.lang.toLowerCase().startsWith('vi'));
-
-  if (!viVoice) {
-    return false;
-  }
-
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'vi-VN';
-  utterance.voice = viVoice;
-  utterance.rate = rate;
-  utterance.onstart = () => callbacks.onPlaying?.();
-  utterance.onend = () => callbacks.onEnd?.();
-  utterance.onerror = () => {
-    callbacks.onEnd?.();
-    callbacks.onError?.('Không thể phát giọng đọc trình duyệt.');
-  };
-  window.speechSynthesis.speak(utterance);
-  return true;
 }
 
 export async function speakVietnameseText(
   text: string,
   options: {
     rate: number;
-    voice: SpeechVoiceId;
+    voice: SpeechVoiceGender;
   },
   callbacks: {
     onLoading?: () => void;
@@ -152,11 +102,12 @@ export async function speakVietnameseText(
   if (!cleanText) return;
 
   stopSpeaking();
+  const sessionId = activeSessionId;
 
   const cacheKey = `${options.voice}::${cleanText}`;
   const cachedUrl = audioUrlCache.get(cacheKey);
   if (cachedUrl) {
-    playBlobUrl(cachedUrl, options.rate, callbacks);
+    playBlobUrl(cachedUrl, options.rate, sessionId, callbacks);
     return;
   }
 
@@ -172,39 +123,43 @@ export async function speakVietnameseText(
       signal: controller.signal,
     });
 
-    const data = (await res.json().catch(() => ({}))) as {
-      audioBase64?: string;
-      mimeType?: string;
-      error?: string;
-    };
-
-    if (controller.signal.aborted) {
+    if (controller.signal.aborted || sessionId !== activeSessionId) {
       return;
     }
 
-    if (!res.ok || !data.audioBase64) {
-      // Fallback to native Vietnamese browser voice only if actually installed
-      const spokeLocally = await tryBrowserVietnameseVoice(cleanText, options.rate, callbacks);
-      if (!spokeLocally) {
-        callbacks.onEnd?.();
-        callbacks.onError?.(
-          data.error || 'Không thể phát giọng đọc tiếng Việt lúc này. Vui lòng thử lại.'
-        );
-      }
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({}))) as { error?: string };
+      callbacks.onEnd?.();
+      callbacks.onError?.(
+        errData.error ||
+          `Không thể phát giọng đọc tiếng Việt (HTTP ${res.status}). Hãy khởi động lại server (npm run dev).`
+      );
       return;
     }
 
-    const blobUrl = base64ToBlobUrl(data.audioBase64, data.mimeType || 'audio/wav');
+    const blob = await res.blob();
+    if (controller.signal.aborted || sessionId !== activeSessionId) {
+      return;
+    }
+
+    if (blob.size === 0) {
+      callbacks.onEnd?.();
+      callbacks.onError?.('Không nhận được dữ liệu âm thanh. Vui lòng thử lại.');
+      return;
+    }
+
+    const blobUrl = URL.createObjectURL(blob);
     setCachedUrl(cacheKey, blobUrl);
-    playBlobUrl(blobUrl, options.rate, callbacks);
+    playBlobUrl(blobUrl, options.rate, sessionId, callbacks);
   } catch (err: unknown) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return;
     }
-    const spokeLocally = await tryBrowserVietnameseVoice(cleanText, options.rate, callbacks);
-    if (!spokeLocally) {
+    if (sessionId === activeSessionId) {
       callbacks.onEnd?.();
-      callbacks.onError?.('Lỗi kết nối dịch vụ đọc tiếng Việt. Vui lòng thử lại.');
+      callbacks.onError?.(
+        'Lỗi kết nối máy chủ đọc tiếng Việt. Hãy đảm bảo server Money Text Pro đang chạy.'
+      );
     }
   } finally {
     if (activeAbortController === controller) {

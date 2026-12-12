@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import {
+  ArrowCounterClockwise,
+  CurrencyCircleDollar,
+  ShieldCheck,
+  SlidersHorizontal,
+  TextAa,
+} from '@phosphor-icons/react';
 import {
   CURRENCY_META,
   type ClosingWord,
@@ -19,6 +25,7 @@ import {
   type ZeroGroupMode,
   type ZeroTenWord,
 } from '../utils/vnCurrency';
+import { playOptionClick } from '../utils/sfx';
 
 type OptionTab = 'phonetics' | 'currency' | 'security' | 'display';
 
@@ -57,14 +64,14 @@ function SegmentedControl<T extends string>({
       : 'grid-cols-2';
 
   return (
-    <div className="space-y-1.5">
-      <span id={id} className="block text-[13px] font-medium text-slate-800">
+    <div className="space-y-1">
+      <span id={id} className="block text-xs font-medium text-zinc-200">
         {label}
       </span>
       <div
         role="group"
         aria-labelledby={id}
-        className={`grid ${gridCols} gap-1 p-1 bg-slate-100 rounded-lg`}
+        className={`grid ${gridCols} gap-1 p-1 glass-well rounded-lg`}
       >
         {items.map((item) => {
           const isActive = item.value === value;
@@ -73,18 +80,21 @@ function SegmentedControl<T extends string>({
               key={item.value}
               type="button"
               aria-pressed={isActive}
-              onClick={() => onSelect(item.value)}
-              className={`min-h-[38px] px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors text-center leading-tight focus-visible:outline-2 focus-visible:outline-teal-700 ${
+              onClick={() => {
+                playOptionClick();
+                onSelect(item.value);
+              }}
+              className={`min-h-[32px] px-2 py-1 text-xs font-medium rounded-md transition-all text-center leading-tight focus-visible:outline-2 focus-visible:outline-white/70 ${
                 isActive
-                  ? 'bg-white text-teal-800 font-semibold shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/50'
+                  ? 'bg-white/15 text-white font-semibold ring-1 ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]'
               }`}
             >
               <span className="block truncate">{item.label}</span>
               {item.hint && (
                 <span
-                  className={`block text-[11px] font-normal truncate mt-0.5 ${
-                    isActive ? 'text-teal-700/80' : 'text-slate-500'
+                  className={`block text-[10px] font-normal truncate mt-0.5 ${
+                    isActive ? 'text-zinc-300' : 'text-zinc-500'
                   }`}
                 >
                   {item.hint}
@@ -111,6 +121,21 @@ const TABS: { id: OptionTab; label: string }[] = [
   { id: 'security', label: 'Bảo mật' },
   { id: 'display', label: 'Hiển thị' },
 ];
+
+function TabIcon({ id, active }: { id: OptionTab; active: boolean }) {
+  const cls = `w-3.5 h-3.5 shrink-0 ${active ? 'text-white' : 'text-zinc-400'}`;
+  const weight = active ? 'bold' : 'regular';
+  switch (id) {
+    case 'phonetics':
+      return <SlidersHorizontal className={cls} weight={weight} aria-hidden="true" />;
+    case 'currency':
+      return <CurrencyCircleDollar className={cls} weight={weight} aria-hidden="true" />;
+    case 'security':
+      return <ShieldCheck className={cls} weight={weight} aria-hidden="true" />;
+    case 'display':
+      return <TextAa className={cls} weight={weight} aria-hidden="true" />;
+  }
+}
 
 function summarizeOptions(options: CurrencyFormatOptions): string[] {
   const unit =
@@ -169,22 +194,25 @@ export function FormatOptionsPanel({
   return (
     <aside
       aria-label="Tùy chỉnh định dạng đọc số"
-      className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+      className="h-full min-h-0 flex flex-col glass-panel rounded-2xl overflow-hidden"
     >
       {/* Compact Header */}
-      <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-slate-900 whitespace-nowrap">
+      <div className="shrink-0 px-3.5 sm:px-4 py-2.5 border-b border-white/[0.09] flex items-center justify-between gap-2">
+        <h2 className="text-xs sm:text-sm font-semibold text-white whitespace-nowrap">
           Tùy chỉnh định dạng
         </h2>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => setShowAll((prev) => !prev)}
+            onClick={() => {
+              playOptionClick();
+              setShowAll((prev) => !prev);
+            }}
             aria-pressed={showAll}
-            className={`px-2.5 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-teal-700 ${
+            className={`px-2 py-1 text-[11px] font-medium rounded-lg border transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-white/70 ${
               showAll
-                ? 'bg-teal-50 text-teal-800'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                ? 'bg-white/15 border-white/25 text-white'
+                : 'border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]'
             }`}
           >
             {showAll ? 'Gọn theo tab' : 'Xem tất cả'}
@@ -192,9 +220,9 @@ export function FormatOptionsPanel({
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200/70 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-teal-700"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-zinc-300 hover:text-white glass-key rounded-lg transition-all whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-white/70"
           >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowCounterClockwise className="w-3 h-3" weight="bold" aria-hidden="true" />
             <span>Mặc định</span>
           </button>
         </div>
@@ -205,7 +233,7 @@ export function FormatOptionsPanel({
         <div
           role="tablist"
           aria-label="Nhóm tùy chọn định dạng"
-          className="grid grid-cols-4 border-b border-slate-200 bg-slate-50/70"
+          className="shrink-0 grid grid-cols-4 border-b border-white/[0.09] bg-black/25"
         >
           {TABS.map((tab) => {
             const selected = activeTab === tab.id;
@@ -215,30 +243,34 @@ export function FormatOptionsPanel({
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
-                className={`py-2.5 px-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-teal-700 ${
+                onClick={() => {
+                  playOptionClick();
+                  setActiveTab(tab.id);
+                }}
+                className={`inline-flex items-center justify-center gap-1 py-2 px-1.5 text-xs font-medium border-b-2 transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-white/70 ${
                   selected
-                    ? 'border-teal-700 bg-white text-teal-800 font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                    ? 'border-white bg-white/[0.07] text-white font-semibold'
+                    : 'border-transparent text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04]'
                 }`}
               >
-                {tab.label}
+                <TabIcon id={tab.id} active={selected} />
+                <span>{tab.label}</span>
               </button>
             );
           })}
         </div>
       )}
 
-      <div className="divide-y divide-slate-200">
+      {/* Scroll-safe interior: fits without scroll in tab mode on standard screens */}
+      <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.08]">
         {/* GROUP 1: Phonetics & Regional */}
         {isVisible('phonetics') && (
-          <section className="p-4 sm:p-5 space-y-3.5" aria-labelledby="group-1-heading">
-            {showAll && (
-              <h3 id="group-1-heading" className="text-xs font-semibold text-slate-500">
+          <section className="p-3 sm:p-4 space-y-2.5" aria-labelledby="group-1-heading">
+            {showAll ? (
+              <h3 id="group-1-heading" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                 01. Biến âm &amp; Vùng miền
               </h3>
-            )}
-            {!showAll && (
+            ) : (
               <h3 id="group-1-heading" className="sr-only">
                 Biến âm &amp; Vùng miền
               </h3>
@@ -294,22 +326,21 @@ export function FormatOptionsPanel({
 
         {/* GROUP 2: Currency & Decimals */}
         {isVisible('currency') && (
-          <section className="p-4 sm:p-5 space-y-3.5" aria-labelledby="group-2-heading">
-            {showAll && (
-              <h3 id="group-2-heading" className="text-xs font-semibold text-slate-500">
+          <section className="p-3 sm:p-4 space-y-2.5" aria-labelledby="group-2-heading">
+            {showAll ? (
+              <h3 id="group-2-heading" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                 02. Tiền tệ &amp; Thập phân
               </h3>
-            )}
-            {!showAll && (
+            ) : (
               <h3 id="group-2-heading" className="sr-only">
                 Tiền tệ &amp; Thập phân
               </h3>
             )}
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="currency-select"
-                className="block text-[13px] font-medium text-slate-800"
+                className="block text-xs font-medium text-[#E2E8F0]"
               >
                 Loại tiền tệ / Đơn vị đo
               </label>
@@ -319,7 +350,7 @@ export function FormatOptionsPanel({
                 onChange={(e) =>
                   onChange({ currency: e.target.value as CurrencyCode })
                 }
-                className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                className="w-full h-9 px-3 text-xs sm:text-sm text-white glass-well rounded-lg focus:outline-none focus:border-white/40 focus:ring-2 focus:ring-white/15"
               >
                 {Object.values(CURRENCY_META).map((c) => (
                   <option key={c.code} value={c.code}>
@@ -357,12 +388,12 @@ export function FormatOptionsPanel({
             )}
 
             {options.currency === 'custom' && (
-              <div className="space-y-2.5">
-                <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-2">
+                <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label
                       htmlFor="custom-main-unit"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-[11px] font-medium text-[#94A3B8] mb-1"
                     >
                       Đơn vị chính
                     </label>
@@ -374,13 +405,13 @@ export function FormatOptionsPanel({
                         onChange({ customMainUnit: e.target.value })
                       }
                       placeholder="VD: cổ phần, tấn"
-                      className="w-full h-9 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className="w-full h-8 px-2.5 text-xs text-white glass-well rounded-lg focus:outline-none focus:border-white/40 placeholder:text-zinc-500"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="custom-sub-unit"
-                      className="block text-xs font-medium text-slate-700 mb-1"
+                      className="block text-[11px] font-medium text-[#94A3B8] mb-1"
                     >
                       Đơn vị phụ
                     </label>
@@ -392,12 +423,12 @@ export function FormatOptionsPanel({
                         onChange({ customSubUnit: e.target.value })
                       }
                       placeholder="VD: phần lẻ, kg"
-                      className="w-full h-9 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
+                      className="w-full h-8 px-2.5 text-xs text-white glass-well rounded-lg focus:outline-none focus:border-white/40 placeholder:text-zinc-500"
                     />
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="text-slate-500">Gợi ý:</span>
+                <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="text-[#94A3B8]">Gợi ý:</span>
                   {CUSTOM_UNIT_SUGGESTIONS.map((item) => (
                     <button
                       key={item.main}
@@ -408,7 +439,7 @@ export function FormatOptionsPanel({
                           customSubUnit: item.sub,
                         })
                       }
-                      className="px-2 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
+                      className="px-2 py-0.5 text-[11px] font-medium text-zinc-200 glass-key rounded transition-colors"
                     >
                       {item.main}
                     </button>
@@ -445,13 +476,12 @@ export function FormatOptionsPanel({
 
         {/* GROUP 3: Punctuation & Anti-Tampering */}
         {isVisible('security') && (
-          <section className="p-4 sm:p-5 space-y-3.5" aria-labelledby="group-3-heading">
-            {showAll && (
-              <h3 id="group-3-heading" className="text-xs font-semibold text-slate-500">
+          <section className="p-3 sm:p-4 space-y-2.5" aria-labelledby="group-3-heading">
+            {showAll ? (
+              <h3 id="group-3-heading" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                 03. Dấu ngắt &amp; Bảo mật
               </h3>
-            )}
-            {!showAll && (
+            ) : (
               <h3 id="group-3-heading" className="sr-only">
                 Dấu ngắt &amp; Bảo mật
               </h3>
@@ -494,10 +524,10 @@ export function FormatOptionsPanel({
               ]}
             />
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label
                 htmlFor="security-wrapper-select"
-                className="block text-[13px] font-medium text-slate-800"
+                className="block text-xs font-medium text-[#E2E8F0]"
               >
                 Ký tự khóa chống sửa chữa
               </label>
@@ -509,7 +539,7 @@ export function FormatOptionsPanel({
                     securityWrapper: e.target.value as SecurityWrapper,
                   })
                 }
-                className="w-full h-10 px-3 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15"
+                className="w-full h-9 px-3 text-xs sm:text-sm text-white glass-well rounded-lg focus:outline-none focus:border-white/40 focus:ring-2 focus:ring-white/15"
               >
                 <option value="none">Không dùng ký tự khóa</option>
                 <option value="trailing_slashes">
@@ -531,13 +561,12 @@ export function FormatOptionsPanel({
 
         {/* GROUP 4: Formatting & Templates */}
         {isVisible('display') && (
-          <section className="p-4 sm:p-5 space-y-3.5" aria-labelledby="group-4-heading">
-            {showAll && (
-              <h3 id="group-4-heading" className="text-xs font-semibold text-slate-500">
+          <section className="p-3 sm:p-4 space-y-2.5" aria-labelledby="group-4-heading">
+            {showAll ? (
+              <h3 id="group-4-heading" className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                 04. Hiển thị &amp; Mẫu câu
               </h3>
-            )}
-            {!showAll && (
+            ) : (
               <h3 id="group-4-heading" className="sr-only">
                 Hiển thị &amp; Mẫu câu
               </h3>
@@ -572,10 +601,10 @@ export function FormatOptionsPanel({
         )}
       </div>
 
-      {/* Compact Active Rules Summary Strip (clean unboxed metadata) */}
-      <div className="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50/70">
-        <p className="text-xs text-slate-500 leading-relaxed">
-          <span className="font-medium text-slate-700">Đang bật: </span>
+      {/* Compact Active Rules Summary Strip */}
+      <div className="shrink-0 px-3.5 sm:px-4 py-2 border-t border-white/[0.09] bg-black/25">
+        <p className="text-[11px] text-zinc-400 truncate">
+          <span className="font-semibold text-zinc-200">Đang bật: </span>
           {summaryParts.join(' · ')}
         </p>
       </div>
